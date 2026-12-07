@@ -13,13 +13,15 @@ HEIGHT = 28  # Height of game display
 TICK_RATE = 25  # Ticks per second
 DT = 1.0 / TICK_RATE  # Frequency rate
 BALL_START_SPEED = 28.0  # cells per second
-
 BALL_MAX_SPEED = 45.0  # Speed ball
 BALL_SPEEDUP = 1.06  # +6 % after hit of racket
 
 PADDLE_SPEED = 22.0  # Racket speed
 PADDLE_H = 5  # Length of racket
 PADDLE_OFFSET = 2  # Offset from frame
+
+AI_SPEED = 18.0  # AI low - difficalty level
+AI_DEADZONE = 2.0
 
 WIN_SCORE = 5  # Score for win
 
@@ -33,6 +35,8 @@ VK_W, VK_S = 0x57, 0x53  # Key: W, S
 VK_UP, VK_DOWN = 0x26, 0x28  # Key: ↑, ↓
 VK_Q, VK_ESC = 0x51, 0x1B  # Key: Q, ESC
 VK_R = 0x52  # R - restart
+VK_P = 0x50  # Pause
+VK_A = 0x41  # toggle AI
 
 
 # === Controls: result of one keyboard poll ===
@@ -42,17 +46,28 @@ class Controls:
     Plain data container.
     """
 
-    def __init__(self, left_dir=0, right_dir=0, quit=False, restart=False):
+    def __init__(
+            self, 
+            left_dir=0, 
+            right_dir=0, 
+            quit=False, 
+            restart=False
+            pause=False,
+            toggle_ai=False,
+            ):
         self.left_dir = left_dir  # Left racket moving (up:-1, 0, 1: down)
         self.right_dir = right_dir  # Right racket moving (up:-1, 0, 1: down)
         self.quit = quit  # Out after push key
         self.restart = restart
+        self.pause = pause
+        self.toggle_ai = toggle_ai
 
     # Method for testing
     def __repr__(self):
         return (
             f"Controls(left={self.left_dir}, right={self.right_dir}, "
-            f"quit={self.quit}), restart={self.restart})"
+            f"quit={self.quit}), restart={self.restart})",
+            f"pause={self.pause}, toggle_ai={self.toggle_ai}"
         )
 
 
@@ -134,6 +149,8 @@ class Input:
         c.right_dir = right
         c.quit = self._edge(VK_Q) or self._edge(VK_ESC)
         c.restart = self._edge(VK_R)
+        c.pause = self._edge(VK_P)
+        c.toggle_ai = self._edge(VK_A)
         return c
 
     # push down key?
@@ -141,6 +158,7 @@ class Input:
         raw = self._user32.GetAsyncKeyState(vk)
         return bool(raw & 0x8000)
 
+    # Has the button been pressed now?
     def _edge(self, vk):
         now = self._down(vk)  # Push down key now?
         was = self._prev.get(vk, False)  # Push down was?
@@ -197,6 +215,26 @@ class Paddle:
         return self.y + self.h / 2
 
 
+
+# === AI Controller ===
+class AIController:
+    """Controller right racke: following ball """
+    def __init__(self, paddle):
+        self.paddle = paddle
+    
+    # Where are need moving racket (AI)
+    def decide(self, state):
+        # If ball flying to the ledt (vx>0) - aim at the target, else to return in center
+        target = state.ball.y if state.ball.vx > 0 else state.height / 2
+        # if state.ball.vx > 0 - take aim if ball moving to the right
+        # else state.height / 2 - take central position
+        diff = target - self.paddle.center_y() # Correction position
+        # If aim very closer (1 or 2 "pixel")
+        if abs(diff) < AI_DEADZONE:
+            self.paddle.dir = 0
+        else:
+            self.paddle.dir = 1 if diff > 0 else -1
+
 # === GameState: ball + rules (walls only for now) ==
 class GameState:
     def __init__(self, w, h):
@@ -208,6 +246,7 @@ class GameState:
         self.score = {"left": 0, "right": 0}
         self.running = True  # flag run
         self.game_over = False
+        self.ai_enabled = True
         self.ball.reset(0)  # start position
 
     # Update ball and interact with walls
@@ -383,6 +422,7 @@ class Game:
         self.renderer = Renderer(w, h)  # Instance of Remderer
         self.input = Input()  # Instance of Input
         self.state = GameState(w, h)  # Instance of GameState
+        self.ai = AIController(self.state.right)
 
     # Main streaming:
     def run(self):
@@ -402,6 +442,10 @@ class Game:
         if c.quit:
             self.state.running = False
             return
+        
+        if c.toggle_ai:
+            self.state.ai_enabled = not self.state.ai_enabled
+            self.state.right.speed = AI_SPEED if self.state.ai_enabled else PADDLE_SPEED
 
         if c.restart and self.state.game_over:
             self.state.reset()
