@@ -39,6 +39,10 @@ VK_P = 0x50  # Pause
 VK_A = 0x41  # toggle AI
 
 
+# === Addition color in game ===
+class Color:
+    pass
+
 # === Controls: result of one keyboard poll ===
 class Controls:
     """
