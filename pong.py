@@ -249,6 +249,7 @@ class GameState:
         self.ball = Ball(w, h)  # creat ball
         self.score = {"left": 0, "right": 0}
         self.running = True  # flag run
+        self.paused = True
         self.game_over = False
         self.ai_enabled = True
         self.ball.reset(0)  # start position
@@ -257,6 +258,8 @@ class GameState:
     def update(self, dt):
         if self.game_over:
             return  # stop update if game over
+        if self.paused:
+            return
         self.left.update(dt)
         self.right.update(dt)
         self.ball.update(dt)
@@ -344,6 +347,7 @@ class GameState:
     def reset(self):
         self.score = {"left": 0, "right": 0}
         self.game_over = False
+        self.paused = False
         self.left.y = self.height / 2 - self.left.h / 2
         self.right.y = self.height / 2 - self.right.h / 2
         self.ball.reset(random.choice([-1, 1]))
