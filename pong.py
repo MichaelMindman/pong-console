@@ -43,6 +43,7 @@ VK_A = 0x41  # toggle AI
 class Color:
     pass
 
+
 # === Controls: result of one keyboard poll ===
 class Controls:
     """
@@ -51,14 +52,14 @@ class Controls:
     """
 
     def __init__(
-            self, 
-            left_dir=0, 
-            right_dir=0, 
-            quit=False, 
-            restart=False
-            pause=False,
-            toggle_ai=False,
-            ):
+        self,
+        left_dir=0,
+        right_dir=0,
+        quit=False,
+        restart=False,
+        pause=False,
+        toggle_ai=False,
+    ):
         self.left_dir = left_dir  # Left racket moving (up:-1, 0, 1: down)
         self.right_dir = right_dir  # Right racket moving (up:-1, 0, 1: down)
         self.quit = quit  # Out after push key
@@ -71,7 +72,7 @@ class Controls:
         return (
             f"Controls(left={self.left_dir}, right={self.right_dir}, "
             f"quit={self.quit}), restart={self.restart})",
-            f"pause={self.pause}, toggle_ai={self.toggle_ai}"
+            f"pause={self.pause}, toggle_ai={self.toggle_ai}",
         )
 
 
@@ -219,25 +220,26 @@ class Paddle:
         return self.y + self.h / 2
 
 
-
 # === AI Controller ===
 class AIController:
-    """Controller right racke: following ball """
+    """Controller right racke: following ball"""
+
     def __init__(self, paddle):
         self.paddle = paddle
-    
+
     # Where are need moving racket (AI)
     def decide(self, state):
         # If ball flying to the ledt (vx>0) - aim at the target, else to return in center
         target = state.ball.y if state.ball.vx > 0 else state.height / 2
         # if state.ball.vx > 0 - take aim if ball moving to the right
         # else state.height / 2 - take central position
-        diff = target - self.paddle.center_y() # Correction position
+        diff = target - self.paddle.center_y()  # Correction position
         # If aim very closer (1 or 2 "pixel")
         if abs(diff) < AI_DEADZONE:
             self.paddle.dir = 0
         else:
             self.paddle.dir = 1 if diff > 0 else -1
+
 
 # === GameState: ball + rules (walls only for now) ==
 class GameState:
@@ -444,22 +446,38 @@ class Game:
         finally:
             self.terminal.teardown()  # Back cursor
 
+    # Methon for tick (1 tick for "life in game")
     def _tick(self):
         c = self.input.poll()  # Ask keyboard
 
         if c.quit:
             self.state.running = False
             return
-        
+
+        # On /off AI
         if c.toggle_ai:
             self.state.ai_enabled = not self.state.ai_enabled
             self.state.right.speed = AI_SPEED if self.state.ai_enabled else PADDLE_SPEED
 
+        # Pause on / off
+        if c.pause and not self.state.game_over:
+            self.state.paused = not self.state.paused
+
         if c.restart and self.state.game_over:
             self.state.reset()
 
-        self.state.left.dir = c.left_dir  # Left Racket
-        self.state.right.dir = c.right_dir  # Right Racket
+        if not self.state.paused and not self.state.game_over:
+            # Playing game, racket lisining I/O, AI
+            self.state.left.dir = c.left_dir  # Left Racket
+            if self.state.ai_enabled:
+                self.ai.decide(self.state)
+            else:
+                self.state.right.dir = c.right_dir  # Right Racket
+        # Game stop (pause/ game over)
+        else:
+            self.state.left.dir = 0
+            self.state.right.dir = 0
+
         self.state.update(DT)  # Game of physics
         self.terminal.draw(self.renderer.render(self.state))  # Draw image
 
