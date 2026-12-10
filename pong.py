@@ -44,6 +44,11 @@ class Color:
     pass
 
 
+# === Addition sound in game ===
+class Sound:
+    pass
+
+
 # === Controls: result of one keyboard poll ===
 class Controls:
     """
