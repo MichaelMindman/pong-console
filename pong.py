@@ -5,7 +5,7 @@ import time
 import math
 import random
 import ctypes
-
+import os
 
 # --- Config ---
 WIDTH = 50  # Width of game display
@@ -38,6 +38,9 @@ VK_R = 0x52  # R - restart
 VK_P = 0x50  # Pause
 VK_A = 0x41  # toggle AI
 
+# Path
+SOUNDS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sounds")
+
 
 # === Addition color in game ===
 class Color:
@@ -46,7 +49,17 @@ class Color:
 
 # === Addition sound in game ===
 class Sound:
-    pass
+    # attribute dict with sound
+    sound_dict = {
+        # 'sound': 'file.wav'
+    }
+
+    def __init__(self):
+        pass
+
+    def open_sound(self, name):
+        # open and close file wav
+        pass
 
 
 # === Controls: result of one keyboard poll ===
@@ -322,7 +335,7 @@ class GameState:
             self.ball.speed * BALL_SPEEDUP, BALL_MAX_SPEED
         )  # +6 % per hit
 
-        # New angle afte bouce: - 60 .. + 60 radian of horisontal
+        # New angle afte bounce: - 60 .. + 60 radian of horisontal
         angle = rel * (math.pi / 3)
         direction = 1 if self.ball.vx < 0 else -1
 
