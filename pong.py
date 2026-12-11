@@ -556,12 +556,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    # s = Sound()
-    # print(f"SOUNDS_DIR: {SOUNDS_DIR}")
-    # print(f"platform: {sys.platform}")
-    # for ev, fname in s.files.items():
-    #     path = os.path.join(SOUNDS_DIR, fname)
-    #     print(f" {ev}: {fname} ")
-    #     if os.path.exists(path):
-    #         s.play(ev)
-    # time.sleep(2)
