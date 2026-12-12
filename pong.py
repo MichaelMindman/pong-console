@@ -1,4 +1,6 @@
 # pong.py
+# Version 1.0
+# 12.12.2026
 
 import sys
 import time
@@ -6,6 +8,7 @@ import math
 import random
 import ctypes
 import os
+
 
 # --- Config ---
 WIDTH = 50  # Width of game display
@@ -44,7 +47,21 @@ SOUNDS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sounds")
 
 # === Addition color in game ===
 class Color:
-    pass
+    """ANSI escape codes for terminal colors"""
+
+    # --- Reset ---
+    RESET = "\x1b[0m"  # Return the terminal to its normal state (for colors and else)
+
+    # --- Style ---
+    BOLD = "\x1b[1m"
+
+    # CNormal colors (30-37)
+    RED = "\x1b[31m"
+    GREEN = "\x1b[32m"
+    YELLOW = "\x1b[33m"
+    BLUE = "\x1b[34m"
+    CYAN = "\x1b[36m"
+    GRAY = "\x1b[90m"
 
 
 # === Addition sound in game ===
@@ -432,27 +449,27 @@ class Renderer:
 
         # Horizontal boundary
         for x in range(self.w):
-            g[0][x] = CH_BORDER
-            g[self.h - 1][x] = CH_BORDER
+            g[0][x] = f"{Color.GREEN}{CH_BORDER}{Color.RESET}"
+            g[self.h - 1][x] = f"{Color.GREEN}{CH_BORDER}{Color.RESET}"
 
         # Vertical boundary
         for y in range(self.h):
-            g[y][0] = CH_BORDER
-            g[y][self.w - 1] = CH_BORDER
+            g[y][0] = f"{Color.GREEN}{CH_BORDER}{Color.RESET}"
+            g[y][self.w - 1] = f"{Color.GREEN}{CH_BORDER}{Color.RESET}"
 
         # Central line
         cx = self.w // 2
         for y in range(1, self.h - 1, 2):
-            g[y][cx] = CH_CENTER
+            g[y][cx] = f"{Color.GRAY}{CH_CENTER}{Color.RESET}"
 
         # PAddly left and right image
-        for p in (state.left, state.right):
+        for p, color in ((state.left, Color.BLUE), (state.right, Color.RED)):
             px = int(round(p.x))
             py = int(round(p.y))
             for dy in range(p.h):
                 y = py + dy
                 if 1 <= y < self.h - 1 and 1 <= px < self.w - 1:
-                    g[y][px] = CH_PADDLY
+                    g[y][px] = f"{color}{CH_PADDLY}{Color.RESET}"
 
         # Ball
         bx = int(round(state.ball.x))
@@ -460,7 +477,7 @@ class Renderer:
 
         # Check: is ball in game zome (frame)?
         if 1 <= by < self.h - 1 and 1 <= bx < self.w - 1:
-            g[by][bx] = CH_BALL
+            g[by][bx] = f"{Color.BOLD}{CH_BALL}{Color.RESET}"
 
         return self._info(state) + "\n" + "\n".join("".join(row) for row in g)
 
@@ -471,8 +488,8 @@ class Renderer:
             line = f" GAME OVER - {winner} wins!    [R] restart game / [Q] quit game"
         else:
             line = (
-                f" Left: {state.score['left']} Right: {state.score['right']} "
-                f" [W/S] - left   [UP/DOWN] - right   [Q/Esc] - quit"
+                f" {Color.BLUE}Left: {state.score['left']}{Color.RESET} {Color.RED} Right: {state.score['right']}{Color.RESET} "
+                f" {Color.GRAY}[W/S] - left   [UP/DOWN] - right [A] - AI mode   [P] - pause   [Q/Esc] - quit {Color.RESET}"
             )
 
         return line.center(self.w)
