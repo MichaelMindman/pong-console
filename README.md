@@ -1,46 +1,58 @@
-# Pong (console)
+## Pong (console)
 
-Консольный Понг на Python, без внешних зависимостей.
-Практика ООП, и архитектуры «модель / представление / I/O».
+Console Pong in pure Python (stdlib only). Windows.
 
-## Запуск
+![version](https://img.shields.io/badge/version-1.0-blue)
+
+## Features
+
+- Ball physics with angle-based bounce (depends on hit point)
+- Two paddles: player vs AI (toggle with `A`)
+- Score to 5, pause, restart
+- ANSI colors: green border, blue left paddle, red right paddle
+- Sound effects via `winsound` (9 short `.wav` files)
+- Non-blocking keyboard input via `GetAsyncKeyState`
+
+## Requirements
+
+- Python 3.10+
+- Windows (uses `winsound` + `ctypes.windll.user32`)
+
+## Run
 
     python pong.py
 
-## Управление (V3)
+## Controls
 
-- **W / S** — левая ракетка
-- **↑ / ↓** — правая ракетка
-- **Q / Esc** — выход
+| Key | Action |
+|---|---|
+| `W` / `S` | Left paddle up / down |
+| `↑` / `↓` | Right paddle up / down (when AI off) |
+| `A` | Toggle AI on / off |
+| `P` | Pause / resume |
+| `R` | Restart (after game over) |
+| `Q` / `Esc` | Quit |
 
-## Статус
+## Project structure
 
-- V1: поле, рамка, цикл ✅
-- V2: мяч, отскок от стен ✅
-- V3: ракетки, ввод с клавиатуры ✅
-- V4: коллизии, счёт, голы ⏳
-- V5: ИИ, пауза, победа ⏳
+    pong/
+    ├── pong.py          # single-file game (V1–V8)
+    ├── sounds/          # 9 .wav SFX
+    └── README.md
 
-## Требования
+## Architecture
 
-- Python 3.10+ (для `dataclass` достаточно 3.7+, но пишу на 3.10)
-- Windows (для `GetAsyncKeyState`). На других ОС запустится, но без управления.
+Four layers:
 
+- **Model**: `Ball`, `Paddle`, `GameState`, `AIController`
+- **View**: `Renderer` (state → string)
+- **I/O**: `Terminal` (ANSI), `Input` (`ctypes`), `Sound` (`winsound`)
+- **Orchestrator**: `Game`
 
-# === Input: non-blocking keyboard (Windows only) ===
-class Input:
+`GameState.events` — list of event names per tick (`paddle_hit`, `wall_hit`, `goal`, ...).
+`Game._tick` plays them via `Sound`, then clears.
 
-def _down(self, vk):
-    return bool(self._user32.GetAsyncKeyState(vk) & 0x8000)
+## Status
 
-GetAsyncKeyState возвращает одно 16-битное число (SHORT в C → int в Python). Но внутри этого числа закодированы два разных факта — в разных битах.
-Что внутри 16-битного ответа
-бит:  15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
-      └─┘ └──────────── зарезервировано ────────────┘ └─┘
-       │                                            │
-       │                                            └─ бит 0 (0x0001)
-       │                                               "была нажата с прошлого вызова"
-       │
-       └─ бит 15 (0x8000)
-          "нажата СЕЙЧАС"
-
+Console version: **done** (v1.0).
+Pygame port: planned.

@@ -14,7 +14,7 @@ import os
 WIDTH = 50  # Width of game display
 HEIGHT = 28  # Height of game display
 TICK_RATE = 25  # Ticks per second
-DT = 1.0 / TICK_RATE  # Frequency rate
+DT = 1.0 / TICK_RATE  # Tick duration (seconds)
 BALL_START_SPEED = 28.0  # cells per second
 BALL_MAX_SPEED = 45.0  # Speed ball
 BALL_SPEEDUP = 1.06  # +6 % after hit of racket
@@ -23,7 +23,7 @@ PADDLE_SPEED = 22.0  # Racket speed
 PADDLE_H = 5  # Length of racket
 PADDLE_OFFSET = 2  # Offset from frame
 
-AI_SPEED = 18.0  # AI low - difficalty level
+AI_SPEED = 18.0  # AI speed (lower than player)
 AI_DEADZONE = 2.0
 
 WIN_SCORE = 5  # Score for win
@@ -91,7 +91,7 @@ class Sound:
         }
 
     def play(self, event):
-        # Chek windows platform
+        # Check windows platform
         if not self.enabled or not self._ok:
             return
         filename = self.files.get(event)
@@ -99,7 +99,7 @@ class Sound:
         if not filename:
             return
         path = os.path.join(SOUNDS_DIR, filename)  # path to file.wav
-        # Chek file.wav, if no exist 0-> no sound
+        # Check file.wav, if no exist 0-> no sound
         if not os.path.exists(path):
             return
         self._winsound.PlaySound(
@@ -137,8 +137,8 @@ class Controls:
     def __repr__(self):
         return (
             f"Controls(left={self.left_dir}, right={self.right_dir}, "
-            f"quit={self.quit}), restart={self.restart})",
-            f"pause={self.pause}, toggle_ai={self.toggle_ai}",
+            f"quit={self.quit}), restart={self.restart}), "
+            f"pause={self.pause}, toggle_ai={self.toggle_ai})"
         )
 
 
@@ -146,14 +146,14 @@ class Controls:
 class Terminal:
     """
     Docstring for Terminal
-    This class facillital interaction between
+    This class facilital interaction between
     the game manager and terminal (bash)
     """
 
     # Constant - attribute of class Terminal
-    HIDE = "\x1b[?25l"  # Hide curcor
+    HIDE = "\x1b[?25l"  # Hide cursor
     SHOW = "\x1b[?25h"  # Show cursor
-    HOME = "\x1b[H"  # Curcor ay (1, 1)
+    HOME = "\x1b[H"  # Cursor ay (1, 1)
     CLEAR = "\x1b[2J\x1b[H"  # clear terminal
 
     def __init__(self):
@@ -239,6 +239,8 @@ class Input:
 
 # === Ball: positon and velocity ===
 class Ball:
+    """Ball position and velocity."""
+
     def __init__(self, fw, fh):
         self.fw = fw
         self.fh = fh
@@ -268,6 +270,8 @@ class Ball:
 
 # === Paddle: vertical bar ===
 class Paddle:
+    """Vertical paddle with clamped vertical movement."""
+
     def __init__(self, x, fh, speed=PADDLE_SPEED):
         self.x = x  # Horizontal position (const)
         self.fh = fh  # Field height
@@ -295,7 +299,7 @@ class AIController:
 
     # Where are need moving racket (AI)
     def decide(self, state):
-        # If ball flying to the ledt (vx>0) - aim at the target, else to return in center
+        # If ball flying to the left (vx>0) - aim at the target, else to return in center
         target = state.ball.y if state.ball.vx > 0 else state.height / 2
         # if state.ball.vx > 0 - take aim if ball moving to the right
         # else state.height / 2 - take central position
@@ -314,13 +318,12 @@ class GameState:
         self.height = h
         self.left = Paddle(PADDLE_OFFSET, h)  # left racket
         self.right = Paddle(w - 1 - PADDLE_OFFSET, h)  # Right racket
-        self.ball = Ball(w, h)  # creat ball
+        self.ball = Ball(w, h)  # create ball
         self.score = {"left": 0, "right": 0}
         self.running = True  # flag run
-        self.paused = True
+        self.paused = False
         self.game_over = False
         self.ai_enabled = True
-        self.sound_enabled = True
         self.ball.reset(0)  # start position
         self.event = []
 
@@ -342,17 +345,17 @@ class GameState:
         # center if char 'o': y - 0.5, y + 0.5.
         r = 0.5  # ball (o) radius (cell)
 
-        # High wall
+        # Top wall
         # Up frame is coordinat: 0
         # Playing field is coordinate: 1
         if self.ball.y - r <= 1.0:
-            self.ball.y = 0.5 + r  # push the ball away from the boundaty
+            self.ball.y = 0.5 + r  # push the ball away from the boundary
             self.ball.vy = abs(self.ball.vy)  # speed reverse
             self.event.append("wall_hit")
 
         # Low wall
         if self.ball.y + r >= self.height - 2:
-            self.ball.y = self.height - 2 - r  # push the ball away from the boundaty
+            self.ball.y = self.height - 2 - r  # push the ball away from the boundary
             self.ball.vy = -abs(self.ball.vy)  # speed reverse
             self.event.append("wall_hit")
 
@@ -387,7 +390,7 @@ class GameState:
             self.ball.speed * BALL_SPEEDUP, BALL_MAX_SPEED
         )  # +6 % per hit
 
-        # New angle afte bounce: - 60 .. + 60 radian of horisontal
+        # New angle afte bounce: - 60 .. + 60 radian from horisontal
         angle = rel * (math.pi / 3)
         direction = 1 if self.ball.vx < 0 else -1
 
@@ -559,7 +562,7 @@ class Game:
 
         self.state.update(DT)  # Game of physics
 
-        # SEX: sound in tick
+        # SFX: sound in tick
         for ev in self.state.event:
             self.sound.play(ev)
         self.state.event.clear()
@@ -568,6 +571,7 @@ class Game:
 
 
 def main():
+    """Entry point: create and run the game."""
     Game(WIDTH, HEIGHT).run()
 
 
