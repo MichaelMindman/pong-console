@@ -5,7 +5,7 @@ import time
 import math
 import random
 import ctypes
-
+import os
 
 # --- Config ---
 WIDTH = 50  # Width of game display
@@ -38,10 +38,59 @@ VK_R = 0x52  # R - restart
 VK_P = 0x50  # Pause
 VK_A = 0x41  # toggle AI
 
+# Path
+SOUNDS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sounds")
+
 
 # === Addition color in game ===
 class Color:
     pass
+
+
+# === Addition sound in game ===
+class Sound:
+    """Play .wav SFX: via winsound on Windows only."""
+
+    def __init__(self, enabled=True):
+        self.enabled = enabled  # Enable: True/False
+        self._ok = sys.platform == "win32"  # if windows -> True
+        if self._ok:
+            import winsound
+
+            # Use winsound
+            self._winsound = winsound
+
+        # All dict with wav files
+        self.files = {
+            "paddle_hit": "Paddle_ball.wav",
+            "wall_hit": "Bounce_ball.wav",
+            "goal": "Goal.wav",
+            "finish": "Finish_game.wav",
+            "win_left": "Left_win.wav",
+            "win_right": "Right_win.wav",
+            "pause": "Pause_on_off.wav",
+            "ai_on": "AI_on.wav",
+            "ai_off": "AI_off.wav",
+        }
+
+    def play(self, event):
+        # Chek windows platform
+        if not self.enabled or not self._ok:
+            return
+        filename = self.files.get(event)
+        # If empty -> no sound
+        if not filename:
+            return
+        path = os.path.join(SOUNDS_DIR, filename)  # path to file.wav
+        # Chek file.wav, if no exist 0-> no sound
+        if not os.path.exists(path):
+            return
+        self._winsound.PlaySound(
+            path,
+            self._winsound.SND_FILENAME
+            | self._winsound.SND_ASYNC
+            | self._winsound.SND_NODEFAULT,
+        )
 
 
 # === Controls: result of one keyboard poll ===
@@ -254,7 +303,9 @@ class GameState:
         self.paused = True
         self.game_over = False
         self.ai_enabled = True
+        self.sound_enabled = True
         self.ball.reset(0)  # start position
+        self.event = []
 
     # Update ball and interact with walls
     def update(self, dt):
@@ -280,11 +331,13 @@ class GameState:
         if self.ball.y - r <= 1.0:
             self.ball.y = 0.5 + r  # push the ball away from the boundaty
             self.ball.vy = abs(self.ball.vy)  # speed reverse
+            self.event.append("wall_hit")
 
         # Low wall
         if self.ball.y + r >= self.height - 2:
             self.ball.y = self.height - 2 - r  # push the ball away from the boundaty
             self.ball.vy = -abs(self.ball.vy)  # speed reverse
+            self.event.append("wall_hit")
 
     def _resolve_paddles(self):
         r = 0.5  # ball (o) radius (cell)
@@ -317,13 +370,14 @@ class GameState:
             self.ball.speed * BALL_SPEEDUP, BALL_MAX_SPEED
         )  # +6 % per hit
 
-        # New angle afte bouce: - 60 .. + 60 radian of horisontal
+        # New angle afte bounce: - 60 .. + 60 radian of horisontal
         angle = rel * (math.pi / 3)
         direction = 1 if self.ball.vx < 0 else -1
 
         # Vector of ball (vx, vy)
         self.ball.vx = direction * self.ball.speed * math.cos(angle)
         self.ball.vy = self.ball.speed * math.sin(angle)
+        self.event.append("paddle_hit")
 
     # Logic for score
     def _resolve_scoring(self):
@@ -342,8 +396,12 @@ class GameState:
     def _after_score(self, serve_to):
         if max(self.score.values()) >= WIN_SCORE:
             self.game_over = True
+            self.event.append(
+                "win_left" if self.score["left"] > self.score["right"] else "win_right"
+            )
             return
         self.ball.reset(serve_to=serve_to)
+        self.event.append("goal")
 
     # Restart game
     def reset(self):
@@ -353,6 +411,7 @@ class GameState:
         self.left.y = self.height / 2 - self.left.h / 2
         self.right.y = self.height / 2 - self.right.h / 2
         self.ball.reset(random.choice([-1, 1]))
+        self.event = []
 
 
 # === Rendering images to frame ===
@@ -432,6 +491,7 @@ class Game:
         self.renderer = Renderer(w, h)  # Instance of Remderer
         self.input = Input()  # Instance of Input
         self.state = GameState(w, h)  # Instance of GameState
+        self.sound = Sound()
         self.ai = AIController(self.state.right)
 
     # Main streaming:
@@ -458,10 +518,12 @@ class Game:
         if c.toggle_ai:
             self.state.ai_enabled = not self.state.ai_enabled
             self.state.right.speed = AI_SPEED if self.state.ai_enabled else PADDLE_SPEED
+            self.state.event.append("ai_on" if self.state.ai_enabled else "ai_off")
 
         # Pause on / off
         if c.pause and not self.state.game_over:
             self.state.paused = not self.state.paused
+            self.state.event.append("pause")
 
         if c.restart and self.state.game_over:
             self.state.reset()
@@ -479,6 +541,12 @@ class Game:
             self.state.right.dir = 0
 
         self.state.update(DT)  # Game of physics
+
+        # SEX: sound in tick
+        for ev in self.state.event:
+            self.sound.play(ev)
+        self.state.event.clear()
+
         self.terminal.draw(self.renderer.render(self.state))  # Draw image
 
 
