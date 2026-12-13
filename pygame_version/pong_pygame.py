@@ -1,5 +1,6 @@
 # pong_pygame.py
 
+import os
 import sys
 import pygame
 from model import GameState, AIController, AI_SPEED, PADDLE_SPEED
@@ -18,6 +19,48 @@ BLUE = (80, 120, 255)
 RED = (255, 80, 80)
 YELLOW = (255, 220, 80)
 WHITE = (230, 230, 230)
+
+# Path
+# BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SOUNDS_DIR = os.path.join(BASE_DIR, "sounds")
+
+
+# === Sound: pygame.mixer ===
+class Sound:
+    """Play .wav SFX: via pygame.mixer."""
+
+    def __init__(self, enabled=True):
+        self.enabled = enabled  # Enable: True/False
+        self.sounds = {}
+
+        files = {
+            "paddle_hit": "Paddle_ball.wav",
+            "wall_hit": "Bounce_ball.wav",
+            "goal": "Goal.wav",
+            "finish": "Finish_game.wav",
+            "win_left": "Left_win.wav",
+            "win_right": "Right_win.wav",
+            "pause": "Pause_on_off.wav",
+            "ai_on": "AI_on.wav",
+            "ai_off": "AI_off.wav",
+        }
+
+        for event, filename in files.items():
+            path = os.path.join(SOUNDS_DIR, filename)
+            if os.path.exists(path):
+                try:
+                    self.sounds[event] = pygame.mixer.Sound(path)
+                except pygame.error:
+                    pass  # mixer not available
+
+    def play(self, event):
+        # Check windows platform
+        if not self.enabled:
+            return
+        snd = self.sounds.get(event)
+        if snd is not None:
+            snd.play()
 
 
 def cell_to_px(cx, cy):
@@ -144,6 +187,7 @@ def main():
     state = GameState(WIDTH, HEIGHT)
     input_ = Input()
     ai = AIController(state.right)
+    sound = Sound()
 
     running = True
 
@@ -166,9 +210,11 @@ def main():
         if c.toggle_ai:
             state.ai_enabled = not state.ai_enabled
             state.right.speed = AI_SPEED if state.ai_enabled else PADDLE_SPEED
+            state.event.append("ai_on" if state.ai_enabled else "ai_off")
 
         if c.pause and not state.game_over:
             state.paused = not state.paused
+            state.event.append("pause")
 
         # Restart
         if c.restart and state.game_over:
@@ -188,6 +234,8 @@ def main():
 
         # 4. Update
         state.update(dt)
+        for ev in state.event:
+            sound.play(ev)
         state.event.clear()
 
         # 3. Draw
