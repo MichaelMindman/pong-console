@@ -16,6 +16,7 @@ GRAY = (100, 100, 100)
 BLUE = (80, 120, 255)
 RED = (255, 80, 80)
 YELLOW = (255, 220, 80)
+WHITE = (230, 230, 230)
 
 
 def cell_to_px(cx, cy):
@@ -25,10 +26,12 @@ def cell_to_px(cx, cy):
 
 # --- Controls: Data Transfer Object for one input poll ---
 class Controls:
-    def __init__(self, left_dir=0, right_dir=0, quit=False):
+    def __init__(self, left_dir=0, right_dir=0, quit=False, pause=False, restart=False):
         self.left_dir = left_dir
         self.right_dir = right_dir
         self.quit = quit
+        self.pause = pause
+        self.restart = restart
 
 
 # --- Input: pygame keyboard ---
@@ -57,11 +60,16 @@ class Input:
             if event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_q, pygame.K_ESCAPE):
                     c.quit = True
+                elif event.key == pygame.K_p:
+                    c.pause = True
+                elif event.key == pygame.K_r:
+                    c.restart = True
+
         return c
 
 
 # --- Renderer: state -> screen ---
-def draw_scene(screen, state):
+def draw_scene(screen, state, font_hud, font_big):
     screen.fill(BG)
 
     # Border (outline, 2px)
@@ -81,12 +89,39 @@ def draw_scene(screen, state):
     bx, by = cell_to_px(state.ball.x, state.ball.y)
     pygame.draw.circle(screen, YELLOW, (bx, by), CELL // 2)
 
+    # HUD score
+    score_text = f"{state.score['left']} : {state.score['right']}"
+    score_surf = font_hud.render(score_text, True, WHITE)
+    score_rect = score_surf.get_rect(midtop=(PIX_W // 2, CELL + 4))
+    screen.blit(score_surf, score_rect)
+
+    # PAUSE overlay
+    if state.paused and not state.game_over:
+        pause_surf = font_big.render("PAUSED", True, YELLOW)
+        pause_rect = pause_surf.get_rect(center=(PIX_W // 2, PIX_H // 2))
+        screen.blit(pause_surf, pause_rect)
+
+    # GAME OVER overlay
+    if state.game_over:
+        winner = "LEFT" if state.score["left"] > state.score["right"] else "RIGHT"
+        win_color = BLUE if winner == "LEFT" else RED
+        over_surf = font_big.render(f"GAME OVER - {winner} wins!", True, win_color)
+        over_rect = over_surf.get_rect(center=(PIX_W // 2, PIX_H // 2 - 20))
+        screen.blit(over_surf, over_rect)
+
+        hint_surf = font_hud.render("[R] restart   [Q] quit", True, WHITE)
+        hint_rect = hint_surf.get_rect(center=(PIX_W // 2, PIX_H // 2 + 30))
+        screen.blit(hint_surf, hint_rect)
+
 
 def main():
     pygame.init()
     screen = pygame.display.set_mode((PIX_W, PIX_H))
     pygame.display.set_caption("Pong (pygame) - Phase 1")
     clock = pygame.time.Clock()
+
+    font_hud = pygame.font.Font(None, 28)
+    font_big = pygame.font.Font(None, 56)
 
     state = GameState(WIDTH, HEIGHT)
     input_ = Input()
@@ -108,14 +143,27 @@ def main():
         if c.quit:
             running = False
 
-        # 2. Update
-        state.left.dir = c.left_dir
-        state.right.dir = c.right_dir
+        if c.pause and not state.game_over:
+            state.paused = not state.paused
+
+        # Restart
+        if c.restart and state.game_over:
+            state.reset()
+
+        # 3. Paddle direction
+        if not state.paused and not state.game_over:
+            state.left.dir = c.left_dir
+            state.right.dir = c.right_dir
+        else:
+            state.left.dir = 0
+            state.right.dir = 0
+
+        # 4. Update
         state.update(dt)
         state.event.clear()
 
         # 3. Draw
-        draw_scene(screen, state)
+        draw_scene(screen, state, font_hud, font_big)
         pygame.display.flip()
 
     pygame.quit()
