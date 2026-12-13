@@ -138,8 +138,8 @@ class GameState:
             self.event.append("wall_hit")
 
         # Low wall
-        if self.ball.y + r >= self.height - 2:
-            self.ball.y = self.height - 2 - r  # push the ball away from the boundary
+        if self.ball.y + r >= self.height - 1:
+            self.ball.y = self.height - 1 - r  # push the ball away from the boundary
             self.ball.vy = -abs(self.ball.vy)  # speed reverse
             self.event.append("wall_hit")
 
