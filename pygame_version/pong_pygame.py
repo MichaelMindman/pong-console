@@ -2,7 +2,8 @@
 
 import sys
 import pygame
-from model import GameState
+from model import GameState, AIController, AI_SPEED, PADDLE_SPEED
+
 
 # -- Config ---
 CELL = 20  # 1 model cell = 20 px
@@ -26,12 +27,21 @@ def cell_to_px(cx, cy):
 
 # --- Controls: Data Transfer Object for one input poll ---
 class Controls:
-    def __init__(self, left_dir=0, right_dir=0, quit=False, pause=False, restart=False):
+    def __init__(
+        self,
+        left_dir=0,
+        right_dir=0,
+        quit=False,
+        pause=False,
+        restart=False,
+        toggle_ai=False,
+    ):
         self.left_dir = left_dir
         self.right_dir = right_dir
         self.quit = quit
         self.pause = pause
         self.restart = restart
+        self.toggle_ai = toggle_ai
 
 
 # --- Input: pygame keyboard ---
@@ -64,6 +74,8 @@ class Input:
                     c.pause = True
                 elif event.key == pygame.K_r:
                     c.restart = True
+                elif event.key == pygame.K_a:
+                    c.toggle_ai = True
 
         return c
 
@@ -113,11 +125,17 @@ def draw_scene(screen, state, font_hud, font_big):
         hint_rect = hint_surf.get_rect(center=(PIX_W // 2, PIX_H // 2 + 30))
         screen.blit(hint_surf, hint_rect)
 
+    # AI indicator
+    ai_text = f"AI:{'ON' if state.ai_enabled else 'OFF'}"
+    ai_surf = font_hud.render(ai_text, True, GRAY)
+    ai_rect = ai_surf.get_rect(topright=(PIX_W - CELL - 6, CELL + 4))
+    screen.blit(ai_surf, ai_rect)
+
 
 def main():
     pygame.init()
     screen = pygame.display.set_mode((PIX_W, PIX_H))
-    pygame.display.set_caption("Pong (pygame) - Phase 1")
+    pygame.display.set_caption("Pong (pygame) - Phase 4")
     clock = pygame.time.Clock()
 
     font_hud = pygame.font.Font(None, 28)
@@ -125,6 +143,7 @@ def main():
 
     state = GameState(WIDTH, HEIGHT)
     input_ = Input()
+    ai = AIController(state.right)
 
     running = True
 
@@ -143,6 +162,11 @@ def main():
         if c.quit:
             running = False
 
+        # Toggle AI
+        if c.toggle_ai:
+            state.ai_enabled = not state.ai_enabled
+            state.right.speed = AI_SPEED if state.ai_enabled else PADDLE_SPEED
+
         if c.pause and not state.game_over:
             state.paused = not state.paused
 
@@ -153,7 +177,11 @@ def main():
         # 3. Paddle direction
         if not state.paused and not state.game_over:
             state.left.dir = c.left_dir
-            state.right.dir = c.right_dir
+
+            if state.ai_enabled:
+                ai.decide(state)
+            else:
+                state.right.dir = c.right_dir
         else:
             state.left.dir = 0
             state.right.dir = 0
