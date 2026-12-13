@@ -2,6 +2,7 @@
 
 import sys
 import pygame
+from model import GameState
 
 # -- Config ---
 CELL = 20  # 1 model cell = 20 px
@@ -14,15 +15,71 @@ GREEN = (0, 200, 0)
 GRAY = (100, 100, 100)
 BLUE = (80, 120, 255)
 RED = (255, 80, 80)
-
-# Paddle
-PADDLE_H = 5
-PADDLE_OFFSET = 2
+YELLOW = (255, 220, 80)
 
 
 def cell_to_px(cx, cy):
     """Convert model cell coords to pixel coords."""
     return int(cx * CELL), int(cy * CELL)
+
+
+# --- Controls: Data Transfer Object for one input poll ---
+class Controls:
+    def __init__(self, left_dir=0, right_dir=0, quit=False):
+        self.left_dir = left_dir
+        self.right_dir = right_dir
+        self.quit = quit
+
+
+# --- Input: pygame keyboard ---
+class Input:
+    def poll(self, events):
+        c = Controls()
+
+        # Held keys -> direction
+        keys = pygame.key.get_pressed()
+        left = 0
+        if keys[pygame.K_w]:
+            left -= 1
+        if keys[pygame.K_s]:
+            left += 1
+        c.left_dir = left
+
+        right = 0
+        if keys[pygame.K_UP]:
+            right -= 1
+        if keys[pygame.K_DOWN]:
+            right += 1
+        c.right_dir = right
+
+        # Single presses (KEYDOWN = edge)
+        for event in events:
+            if event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_q, pygame.K_ESCAPE):
+                    c.quit = True
+        return c
+
+
+# --- Renderer: state -> screen ---
+def draw_scene(screen, state):
+    screen.fill(BG)
+
+    # Border (outline, 2px)
+    pygame.draw.rect(screen, GREEN, (0, 0, PIX_W, PIX_H), width=12)
+
+    # Center Line (dashed)
+    cx_px = PIX_W // 2
+    for y_px in range(CELL, PIX_H - CELL, CELL * 2):
+        pygame.draw.line(screen, GRAY, (cx_px, y_px), (cx_px, y_px + CELL))
+
+    # Paddles (from model)
+    for paddle, color in ((state.left, BLUE), (state.right, RED)):
+        px, py = cell_to_px(paddle.x, paddle.y)
+        pygame.draw.rect(screen, color, (px, py, CELL, paddle.h * CELL))
+
+    # Ball (from model)
+    bx, by = cell_to_px(state.ball.x, state.ball.y)
+    pygame.draw.circle(screen, YELLOW, (bx, by), CELL // 2)
 
 
 def main():
@@ -31,46 +88,35 @@ def main():
     pygame.display.set_caption("Pong (pygame) - Phase 1")
     clock = pygame.time.Clock()
 
-    # Paddle position (model, units, static)
-    left_x = PADDLE_OFFSET
-    left_y = HEIGHT / 2 - PADDLE_H / 2
-    right_x = WIDTH - 1 - PADDLE_OFFSET
-    right_y = HEIGHT / 2 - PADDLE_H / 2
+    state = GameState(WIDTH, HEIGHT)
+    input_ = Input()
 
     running = True
 
     while running:
+        # dt for this frame; capped at 50 ms to avoid teleport after lag
+        dt = min(clock.tick(60) / 1200.0, 0.05)
+
         # 1. Events
-        for event in pygame.event.get():
+        events = pygame.event.get()
+        for event in events:
             if event.type == pygame.QUIT:
                 running = False
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                running = False
+
+        # 2 Input -> Controls
+        c = input_.poll(events)
+        if c.quit:
+            running = False
 
         # 2. Update
+        state.left.dir = c.left_dir
+        state.right.dir = c.right_dir
+        state.update(dt)
+        state.event.clear()
 
         # 3. Draw
-        screen.fill(BG)
-
-        # Border (outline, 2px)
-        pygame.draw.rect(screen, GREEN, (0, 0, PIX_W, PIX_H), width=2)
-
-        # Center Line (dashed)
-        cx_px = PIX_W // 2
-        for y_px in range(CELL, PIX_H - CELL, CELL * 2):
-            pygame.draw.line(screen, GRAY, (cx_px, y_px), (cx_px, y_px + CELL))
-
-        # Left paddle (blue)
-        lx, ly = cell_to_px(left_x, left_y)
-        pygame.draw.rect(screen, BLUE, (lx, ly, CELL, PADDLE_H * CELL))
-
-        # Right paddle (red)
-        rx, ry = cell_to_px(right_x, right_y)
-        pygame.draw.rect(screen, RED, (rx, ry, CELL, PADDLE_H * CELL))
-
-        # 4. Tick
+        draw_scene(screen, state)
         pygame.display.flip()
-        clock.tick(60)
 
     pygame.quit()
     sys.exit()
